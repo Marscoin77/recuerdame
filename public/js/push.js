@@ -7,7 +7,7 @@
    todo lo demás sigue funcionando.
    ============================================================ */
 
-const API = "";
+import { API } from "./config.js";
 
 export const Push = {
   supported() {

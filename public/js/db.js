@@ -69,6 +69,10 @@ export const Subs = {
 const DEFAULT_SETTINGS = {
   contrast: "normal",
   font: "1",
+  name: "",           // para saludar: «Buenos días, Carmen»
+  sound: true,        // din-don grave al avisar
+  loud: false,        // aviso más fuerte (si oye poco)
+  flash: true,        // la pantalla del aviso parpadea despacio
   haptics: true,
   voiceConfirm: true,
   autoPlay: true,

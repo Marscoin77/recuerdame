@@ -1,15 +1,15 @@
 {
-  "name": "RecuérdaME — recordatorios con tu voz",
+  "name": "RecuérdaME — avisos fáciles para personas mayores",
   "short_name": "RecuérdaME",
-  "description": "Recordatorios grabados con tu propia voz, para personas mayores.",
+  "description": "Avisos muy fáciles de usar, con dibujos y letra grande. Se ven, se notan y se oyen aunque se oiga poco.",
   "lang": "es",
   "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f4f7f5",
-  "theme_color": "#1E7A3C",
+  "background_color": "#F7F2EA",
+  "theme_color": "#F7F2EA",
   "categories": ["health", "lifestyle", "utilities"],
   "icons": [
     { "src": "./icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
@@ -18,7 +18,7 @@
     { "src": "./icons/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Grabar en Salud", "url": "./?go=salud", "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Mis recordatorios", "url": "./?go=reminders" }
+    { "name": "Añadir un aviso", "short_name": "Añadir", "url": "./?go=nuevo", "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Todos mis avisos", "short_name": "Mis avisos", "url": "./?go=todos", "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

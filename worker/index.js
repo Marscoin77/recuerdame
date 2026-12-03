@@ -7,7 +7,7 @@
  *
  * Claves en KV:
  *   "space:<CODE>"      → JSON { notes, updated }  (recordatorios, sin audio)
- *   "<CODE>/<audioId>"  → archivo de audio grabado
+ *   "<CODE>/<id>"       → audio grabado o foto de un recordatorio
  *   "subs:<CODE>"       → JSON [ { endpoint, keys, role, added } ]  (push)
  *   "fired:<CODE>"      → JSON { "<clave>": ts }  (evita avisos duplicados)
  *   "pushidx"           → JSON [ "<CODE>", ... ]  (espacios con push activo)
@@ -17,6 +17,7 @@
  */
 
 import { sendPush } from "./push.js";
+import { occurrencesBetween, isLogged, validTz } from "./occ.js";
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -215,12 +216,13 @@ export default {
   },
 };
 
-export async function runReminders(env) {
+export async function runReminders(env, { now = Date.now(), send = sendPush } = {}) {
   if (!env.VAPID_PRIVATE_JWK) return; // push no configurado todavía
   const idx = (await env.AUDIO_KV.get("pushidx", { type: "json" })) || [];
-  const now = Date.now();
   const GRACE = 20 * MIN;       // margen para "no confirmado" (familia)
   const STALE = 60 * MIN;       // no disparar avisos principales más viejos que esto
+  const PRE = 30 * MIN;         // aviso previo: media hora antes
+  const defaultTz = validTz(env.DEFAULT_TZ) ? env.DEFAULT_TZ : "Europe/Madrid";
 
   for (const code of idx) {
     try {
@@ -238,41 +240,62 @@ export async function runReminders(env) {
       const fire = async (targets, key, payload) => {
         if (!targets.length || fired[key]) return;
         for (const s of targets) {
-          const r = await sendPush(s, payload, env).catch(() => ({ ok: false, status: 0 }));
+          const r = await send(s, payload, env).catch(() => ({ ok: false, status: 0 }));
           if (r.status === 404 || r.status === 410) dead.add(s.endpoint);
         }
         fired[key] = now; changed = true;
       };
 
       for (const n of space.notes) {
-        const r = n.reminder;
-        if (!r || r.done || n.done || n.deleted) continue;
-        const at = r.at || 0;
+        const r = n && n.reminder;
+        if (!r || !r.at || n.deleted) continue;
+        const repeating = !!r.repeat && r.repeat !== "none";
+        if (!repeating && (r.done || n.done)) continue;
+        const tz = validTz(r.tz) ? r.tz : defaultTz;
+        const title = n.title || "Recordatorio";
 
-        // Aviso previo (30 min antes)
-        if (r.preAlert && at - 30 * MIN <= now && now < at) {
-          await fire(owners, `${n.id}:${at}:pre`, {
-            kind: "pre", noteId: n.id,
-            title: "⏰ Pronto: " + (n.title || "Recordatorio"),
-            body: "Dentro de 30 minutos", urgency: "normal",
-          });
+        // Las veces que tocan ahora (o hace poco) y las de la próxima media hora.
+        // Se calculan aquí: si la persona no abre la app, r.at se queda atrás.
+        for (const occ of occurrencesBetween(r, now - STALE - GRACE, now + PRE, tz)) {
+          if (isLogged(r, occ)) continue; // ya lo marcó como hecho
+
+          if (occ > now) {
+            if (r.preAlert && occ - PRE <= now) {
+              await fire(owners, `${n.id}:${occ}:pre`, {
+                kind: "pre", noteId: n.id,
+                title: "⏰ Dentro de 30 minutos: " + title,
+                body: "Prepárate con tiempo.", urgency: "normal",
+              });
+            }
+            continue;
+          }
+
+          // Aviso principal (a la hora; como mucho con una hora de retraso)
+          if (now - occ < STALE) {
+            await fire(owners, `${n.id}:${occ}`, {
+              kind: "main", noteId: n.id,
+              title: "🔔 " + title,
+              body: "Es la hora. Toca para verlo.",
+            });
+          }
+
+          // A la familia, si algo IMPORTANTE no se confirma en 20 minutos
+          if (r.important && carers.length && occ + GRACE <= now && now - occ < STALE + GRACE) {
+            await fire(carers, `${n.id}:${occ}:unc`, {
+              kind: "unconfirmed", noteId: n.id,
+              title: "⚠️ Sin confirmar: " + title,
+              body: "Tu familiar todavía no ha marcado este aviso como hecho.",
+            });
+          }
         }
 
-        // Aviso principal (a la hora; dentro de la última hora para no revivir viejos)
-        if (at <= now && now - at < STALE) {
-          await fire(owners, `${n.id}:${at}`, {
+        // «Recuérdamelo en 10 minutos»
+        const snz = r.snoozeUntil;
+        if (snz && snz <= now && now - snz < STALE && !isLogged(r, r.at)) {
+          await fire(owners, `${n.id}:${snz}:snz`, {
             kind: "main", noteId: n.id,
-            title: "🔔 " + (n.title || "Recordatorio"),
-            body: "Es la hora. Toca para escuchar tu recordatorio.",
-          });
-        }
-
-        // Aviso a la familia si un recordatorio IMPORTANTE no se confirma
-        if (r.important && carers.length && at + GRACE <= now && now - at < STALE + GRACE) {
-          await fire(carers, `${n.id}:${at}:unc`, {
-            kind: "unconfirmed", noteId: n.id,
-            title: "⚠️ Sin confirmar: " + (n.title || "Recordatorio"),
-            body: "Tu familiar aún no ha confirmado este recordatorio importante.",
+            title: "🔔 Otra vez: " + title,
+            body: "Te lo vuelvo a recordar. Toca para verlo.",
           });
         }
       }

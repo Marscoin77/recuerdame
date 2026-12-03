@@ -1,100 +1,135 @@
-# RecuérdaME 🎙️❤️
+# RecuérdaME 2 🔔
 
-**Recordatorios con tu propia voz, para personas mayores (+55).**
+**Avisos muy fáciles para personas mayores que oyen poco y a las que la tecnología les cuesta.**
 
-App web (PWA) extremadamente sencilla: pulsas un botón grande, grabas con tu voz lo que quieres recordar, eliges cuándo avisarte y a esa hora **suena tu propia voz**. Pensada para quien tiene dificultad para ver o manejar el móvil.
+Se apunta un aviso contestando tres preguntas con dibujos —**¿Qué?**, **¿Cuándo?**,
+**¿A qué hora?**— y, cuando llega la hora, el aviso **se ve, se nota y se oye**: pantalla
+amarilla que parpadea despacio, vibración fuerte, un din-don **grave** (el que mejor se oye
+con pérdida auditiva) y texto enorme.
 
 🔗 **En vivo:** https://recuerdame.adriagimenez238.workers.dev
+
+![Las pantallas de RecuérdaME 2](docs/recuerdame-2-capturas.jpg)
+
+El porqué de cada decisión de diseño está en **[docs/DISENO-2.md](docs/DISENO-2.md)**.
 
 ---
 
 ## Qué hace
 
-- **Grabar con la voz** — botón rojo enorme, grabación con un toque.
-- **Dictar el título** por voz (o escribirlo).
-- **4 apartados**: Salud 🏥 · Casa 🏠 · Ocio 🎭 · Otros ⭐ (con subcategorías propias).
-- **Avisos** a la hora elegida: en 1 h, en 3 h, mañana, u otra fecha; **repetición** diaria / semanal / mensual y **aviso previo** 30 min antes.
-- A la hora del aviso: **suena tu audio**, vibración y notificación. Botón **Hecho** o **posponer 10 min**.
-- **Avisos en segundo plano** (Web Push): llegan a su hora **aunque la app esté cerrada**, enviados desde el servidor (Cloudflare Cron).
-- **Modo cuidador / familia**: un familiar puede, desde su móvil, **añadir recordatorios a distancia** a la persona mayor (mismo código de la nube). Si un recordatorio marcado como **importante** no se confirma, el familiar recibe un aviso.
-- **Mis recordatorios**: lista de próximos y de hechos.
-- Pensado para +55: **letra ajustable** (Normal/Grande/Enorme), **alto contraste**, **vibración**, **confirmación por voz**, **tutorial hablado**, **deshacer** al borrar y **botón de llamada rápida a la familia**.
-- **Funciona sin conexión** (PWA instalable en la pantalla de inicio).
-- **Copia en la nube** opcional (multi-dispositivo) mediante un código, con **sincronización automática** y **fusión sin pérdida de datos** (gana la versión más reciente de cada nota; los borrados se propagan con *tombstones*).
+- **Apuntar sin escribir**: una pregunta por pantalla, botones grandes con dibujo y palabra.
+  Pastillas, médico, llamar, comer, beber agua, pasear, compra, basura, apagar el fuego u
+  otra cosa. Las horas como se dicen («Por la mañana», «A mediodía», «Por la tarde»,
+  «Por la noche») o con botones de **+** y **−**.
+- **Cuándo**: hoy, mañana, todos los días, una vez por semana, dentro de un rato u otro día
+  (y, si se quiere, repetir cada mes). Aviso previo opcional 30 minutos antes.
+- **El aviso**: pantalla completa, sonido grave que se repite, vibración, parpadeo lento,
+  la pantalla no se apaga y, si se quiere, voz alta o el mensaje grabado de un familiar.
+  Botones **«Ya está hecho»** y **«Recuérdamelo en 10 minutos»**.
+- **«Tu día»**: un cielo que sigue la hora, la fecha en grande y la línea del día con lo
+  hecho, lo pendiente y lo siguiente. Botón fijo para **llamar a la familia**.
+- **Extras**: una foto (la caja de las pastillas, la cara de quien hay que llamar) o la voz
+  de un familiar.
+- **Bienvenida guiada**: elegir la letra, probar un aviso de verdad, decir el nombre y dar
+  el permiso de avisos con una explicación previa.
+- **Accesible**: letra Atkinson Hyperlegible Next en tres tamaños, alto contraste, botón
+  Atrás de Android, «Deshacer» al marcar o borrar y Ajustes que se abren manteniendo
+  pulsada la rueda (para no tocarlos sin querer).
+- **Familia**: con un código, un familiar apunta avisos a distancia. Si un aviso marcado
+  como importante no se confirma en 20 minutos, la familia recibe un aviso. Los móviles de
+  la familia no suenan con los avisos de la persona mayor.
+- **Funciona sin conexión** y se instala en la pantalla de inicio (PWA), o como **app
+  Android** (Capacitor) con avisos exactos aunque el móvil no tenga internet.
 
 ## Tecnología
 
-- **Front**: PWA en HTML/CSS/JS puro (sin framework), módulos ES. IndexedDB para notas y audios. Service Worker para uso sin conexión, instalación y recepción de push.
-- **APIs del navegador**: MediaRecorder (grabación), SpeechRecognition (dictado), SpeechSynthesis (voz), Notifications + TimestampTrigger (avisos locales), Push API + VAPID (avisos en segundo plano), Vibration (háptica).
-- **Backend/infra**: **Cloudflare Workers** (sirve la PWA + API de sincronización + envío de push), **Workers KV** (metadatos, audios y suscripciones push) y **Cron Trigger** (cada minuto, dispara los avisos vencidos).
-- **Web Push sin dependencias**: el cifrado del contenido (`aes128gcm`, RFC 8188/8291) y la firma VAPID (JWT ES256, RFC 8292) están implementados con la Web Crypto API en `worker/push.js` (no hace falta ninguna librería de npm).
+- **Web (PWA)**: HTML, CSS y JavaScript sin framework (módulos ES). IndexedDB para avisos,
+  audios y fotos. Service worker para usarla sin conexión y recibir avisos push.
+- **Servidor**: **Cloudflare Workers** (sirve la PWA y la API), **Workers KV** (copias,
+  audios, fotos y suscripciones) y un **Cron** cada minuto que calcula qué avisos tocan, en
+  la zona horaria de cada persona, y los envía por **Web Push** (cifrado `aes128gcm` y firma
+  VAPID hechos con Web Crypto, sin librerías).
+- **App Android**: **Capacitor 6** + `@capacitor/local-notifications`. Cada aviso se programa
+  en el propio móvil a su hora exacta, en un canal con importancia máxima y sonido grave
+  propio (`res/raw/aviso.wav`).
 
 ## Estructura
 
 ```
-public/            La PWA (lo que se sirve al navegador)
-  index.html
+public/                 La app (lo que se sirve al navegador y va dentro del APK)
+  index.html  sw.js  manifest.webmanifest
   css/styles.css
-  js/{app,db,audio,speech,reminders,sync}.js
-  sw.js  manifest.webmanifest  icons/
-  js/{app,db,audio,speech,reminders,sync,push}.js
+  js/app.js             Inicio («Tu día»), lista, aviso en pantalla
+  js/wizard.js          Apuntar un aviso: ¿Qué? → ¿Cuándo? → ¿A qué hora? → ¿Está todo bien?
+  js/welcome.js         Bienvenida guiada
+  js/settings-ui.js     Ajustes, copia en la nube y modo familia
+  js/reminders.js       Motor de recordatorios (repeticiones, posponer, horas en español)
+  js/kinds.js           Tipos de aviso con su dibujo
+  js/sound.js           Din-don grave, vibración y pantalla encendida
+  js/native.js          Avisos de la app Android
+  js/sync.js  push.js  config.js  db.js  audio.js  speech.js  ui.js
+  fonts/                Atkinson Hyperlegible Next (licencia OFL)
+  img/p/                Dibujos Fluent Emoji de Microsoft (licencia MIT)
 worker/
-  index.js         Worker: sirve assets + API /api/* + Cron (avisos push)
-  push.js          Web Push (cifrado aes128gcm + VAPID) con Web Crypto
-wrangler.toml      Config de Cloudflare (Worker + KV + assets + Cron + VAPID)
-scripts/make-icons.mjs
+  index.js              API /api/* y Cron de avisos
+  occ.js                Cuándo toca cada aviso (zonas horarias, cambio de hora)
+  push.js               Web Push (aes128gcm + VAPID)
+tests/                  Pruebas automáticas (npm test)
+android/                Proyecto Android de Capacitor
+docs/                   Diseño, capturas e informes
+wrangler.toml           Configuración de Cloudflare
 ```
 
 ## Desarrollo
 
 ```bash
-npm install            # solo para generar iconos (sharp)
-npm run serve          # servidor estático local en :8080 (sin backend)
-npm run dev            # wrangler dev (con D1/KV locales)
+npm install
+npm run serve          # la web en http://localhost:8080 (sin servidor de avisos)
+npm run dev            # wrangler dev: web + API + KV en local
+npm test               # 28 pruebas: motor de avisos, Cron del servidor y app Android
 ```
 
-## Despliegue (Cloudflare)
+## Publicar la web (Cloudflare)
 
 ```bash
-npm run deploy         # wrangler deploy → publica Worker + PWA
+npm run deploy         # wrangler deploy → publica el Worker y la PWA
 ```
 
-Recursos ya creados en la cuenta de Cloudflare: Worker `recuerdame`, KV `AUDIO_KV` y Cron Trigger (`* * * * *`).
-
-**Claves de Web Push (VAPID).** La pública y el responsable van en `wrangler.toml`
-(`[vars] VAPID_PUBLIC`, `VAPID_SUBJECT`). La privada se guarda como secreto —
-nunca en el repo:
+Ya existen en la cuenta de Cloudflare el Worker `recuerdame`, el KV `AUDIO_KV` y el Cron
+(`* * * * *`). La clave pública VAPID va en `wrangler.toml`; la privada es un secreto y
+nunca va en el repositorio:
 
 ```bash
-wrangler secret put VAPID_PRIVATE_JWK   # pega el JWK privado (EC P-256)
+wrangler secret put VAPID_PRIVATE_JWK   # el JWK privado (EC P-256)
 ```
 
-Para generar un par nuevo: `node -e` con `crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"])`, exportando la pública en `raw` (base64url) y la privada en `jwk`.
+Opcional: `DEFAULT_TZ` (por defecto `Europe/Madrid`) es la zona horaria que usa el servidor
+para los avisos antiguos que no guardan la suya.
 
-## Sincronización (cómo funciona)
+## App Android
 
-En Ajustes → "Copia en la nube" → **Crear copia** genera un código (p. ej. `7K2P-9QX`). Ese móvil sube sus recordatorios y audios a la nube. En otro dispositivo, "Tengo un código" descarga todo. Gana siempre la versión más reciente de cada nota.
+Los archivos de la web se copian dentro del APK; tras cambiar algo en `public/` hay que
+sincronizar y volver a compilar:
 
-> Nota de privacidad: el código es la única llave de acceso a esa copia. Es suficiente para uso personal, pero no es cifrado de extremo a extremo. Ver el informe para mejoras previstas.
+```bash
+npx cap sync android
+cd android && ./gradlew assembleRelease
+# → android/app/build/outputs/apk/release/app-release.apk
+```
 
-## Limitaciones conocidas (web vs. app nativa)
+La firma usa `android/app/recuerdame.keystore`, que **no** está en el repositorio. Con la
+misma clave, el APK nuevo se instala encima del anterior sin perder los avisos.
 
-- Los **avisos en segundo plano** usan ahora **Web Push** desde el servidor (Cron de Cloudflare). Para que lleguen con la app cerrada hay que **activarlos** en Ajustes y, en iPhone, tener la app **instalada** en la pantalla de inicio (requiere iOS 16.4+). En escritorio y Android funcionan con el navegador instalado.
-- El dictado y la voz dependen del navegador (mejor en Chrome/Edge).
-- La sincronización en la nube no es cifrado de extremo a extremo: el código es la llave de acceso a la copia.
+## Limitaciones conocidas
 
-## Estado y pruebas
-
-Verificado con pruebas automáticas (Playwright, micrófono simulado) y tests de criptografía:
-
-- **Chromium**: flujo completo (grabar → título → aviso → guardar), **el aviso salta a su hora** y reproduce el audio, "Hecho" lo archiva, copia y restauración, y **funcionamiento sin conexión**.
-- **WebKit (motor de Safari/iPhone) y Firefox**: carga, navegación, cambio de fuente y **modo familiar** (rol + banner) sin errores.
-- **Accesibilidad**: auditoría axe-core (WCAG 2.0/2.1 AA) con **0 violaciones**, incluidos los ajustes nuevos y el modo alto contraste.
-- **Web Push (servidor)**: test de ida y vuelta del cifrado `aes128gcm` (se descifra el mensaje original) y verificación de la firma VAPID ES256; y una prueba end-to-end de la lógica del Cron (simula KV, intercepta el envío, **descifra el push** y comprueba que llega al destinatario correcto —mayor vs. familiar— y que **no se duplica**).
-- **Sincronización**: comprobado en vivo que el *merge* del servidor **no borra** notas de otro dispositivo al subir una lista parcial.
-
-> El único eslabón que no puede probarse sin un teléfono real es la **entrega final** del push a través del servicio de Google/Mozilla hasta el dispositivo; se confirma instalando la app y activando los avisos.
+- En **iPhone**, los avisos con la app cerrada necesitan la web **instalada en la pantalla
+  de inicio** (iOS 16.4 o posterior) y los avisos activados en Ajustes.
+- El dictado y la voz dependen del navegador (mejor en Chrome y Edge).
+- La copia en la nube no está cifrada de extremo a extremo: el código es la llave de acceso.
+- La entrega final de las notificaciones (push y alarmas del APK) solo se puede comprobar
+  en un móvil de verdad.
 
 ## Licencia
 
-MIT.
+MIT. La letra Atkinson Hyperlegible Next tiene licencia SIL OFL 1.1 (`public/fonts/OFL.txt`)
+y los dibujos Fluent Emoji, licencia MIT (`public/img/p/LICENSE.txt`).
