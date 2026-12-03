@@ -26,6 +26,8 @@ if (IS_NATIVE && typeof Cap.registerPlugin === "function") {
 const CHANNEL = "avisos";
 const OLD_CHANNEL = "recuerdame";
 const HORIZON = 35 * R.DAY;   // programar hasta 5 semanas vista
+const NEAR = 7 * R.DAY;       // avisos previos e insistencias: la próxima semana
+const FOLLOW = [5 * R.MIN, 15 * R.MIN]; // «Sigue pendiente» si no lo confirma
 const MAX_TOTAL = 300;        // Android limita las alarmas por app (≈500)
 
 /** id numérico estable (32 bits, positivo) a partir de un texto. */
@@ -103,15 +105,21 @@ export const Native = {
     } catch {}
   },
 
-  /** Deja programadas exactamente las notificaciones que tocan. */
-  async sync(notes, { noteTitle } = {}) {
+  /**
+   * Deja programadas exactamente las notificaciones que tocan.
+   * insist: si no se confirma, repetir a los 5 y a los 15 minutos.
+   */
+  async sync(notes, { noteTitle, insist = true } = {}) {
     if (!LN) return;
     const now = Date.now();
     const titleOf = noteTitle || ((n) => n.title || "Recordatorio");
-    const want = [];
-    const add = (n, at, kind, title, body) => {
+    let want = [];
+    // Si no caben todos, ganan los avisos en sí (5 semanas) y todo lo de los
+    // próximos dos días; los previos e insistencias más lejanos, después.
+    const add = (n, at, kind, title, body, extra = false) => {
       if (at <= now + 5000) return;
       want.push({
+        prio: extra && at - now > 2 * R.DAY ? 1 : 0,
         id: nid(`${n.id}:${at}:${kind}`),
         title, body,
         channelId: CHANNEL,
@@ -123,23 +131,35 @@ export const Native = {
         schedule: { at: new Date(at), allowWhileIdle: true },
       });
     };
+    const PENDING = "Todavía no lo has marcado como hecho. Toca para verlo.";
 
     for (const n of notes) {
       if (!R.isActive(n)) continue;
       const r = n.reminder;
       const t = titleOf(n);
       const emoji = kindOf(n).emoji || "🔔";
-      const occs = R.occurrencesBetween(r, now, now + HORIZON).filter((o) => !R.isLogged(r, o)).slice(0, 60);
+      const snoozedAt = r.snoozeUntil && !R.isLogged(r, r.at) ? r.at : null;
+      // Desde hace 20 minutos: si la última vez sigue sin confirmar, sus
+      // «Sigue pendiente» todavía hacen falta.
+      const occs = R.occurrencesBetween(r, now - 20 * R.MIN, now + HORIZON).filter((o) => !R.isLogged(r, o)).slice(0, 60);
       for (const o of occs) {
         add(n, o, "main", `${emoji} ${t}`, "Es la hora. Toca para verlo.");
-        if (r.preAlert) add(n, o - 30 * R.MIN, "pre", `⏰ Dentro de 30 minutos: ${t}`, "Prepárate con tiempo.");
+        if (o - now > NEAR) continue;
+        if (r.preAlert) add(n, o - 30 * R.MIN, "pre", `⏰ Dentro de 30 minutos: ${t}`, "Prepárate con tiempo.", true);
+        const snoozed = snoozedAt != null && Math.abs(snoozedAt - o) < R.MIN;
+        if (insist && !snoozed) {
+          for (const f of FOLLOW) add(n, o + f, "f" + f / R.MIN, `🔔 Sigue pendiente: ${t}`, PENDING, true);
+        }
       }
-      if (r.snoozeUntil && r.snoozeUntil > now && !R.isLogged(r, r.at)) {
+      // «Recuérdamelo en 10 minutos» (y, si tampoco contesta, insistir después)
+      if (snoozedAt != null) {
         add(n, r.snoozeUntil, "snz", `🔔 Otra vez: ${t}`, "Te lo vuelvo a recordar. Toca para verlo.");
+        if (insist) for (const f of FOLLOW) add(n, r.snoozeUntil + f, "s" + f / R.MIN, `🔔 Sigue pendiente: ${t}`, PENDING, true);
       }
     }
-    want.sort((a, b) => a.schedule.at - b.schedule.at);
+    want.sort((a, b) => a.prio - b.prio || a.schedule.at - b.schedule.at);
     want.splice(MAX_TOTAL);
+    want = want.map(({ prio, ...w }) => w).sort((a, b) => a.schedule.at - b.schedule.at);
 
     // Nada que hacer si no ha cambiado desde la última vez.
     const sig = want.map((w) => w.id + "@" + +w.schedule.at + w.title).join("|");

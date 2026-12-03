@@ -43,6 +43,10 @@
 
     <div class="home-body">
       <div class="care-banner" id="careBanner" hidden></div>
+      <button type="button" class="warn-card" id="warnCard" hidden>
+        <img src="./img/p/warning.svg" alt="" />
+        <span><b id="warnTitle"></b><span id="warnText"></span> <span class="go">Arreglarlo</span></span>
+      </button>
 
       <h2 class="h-sec"><img src="./img/p/sun.svg" alt="" />Tu día de hoy</h2>
       <ol class="timeline" id="timeline" aria-label="Avisos de hoy"></ol>
@@ -139,6 +143,7 @@
       <button type="button" class="switch-row" role="switch" data-set="loud"><img src="./img/p/ear-with-hearing-aid.svg" alt="" /><span>Más fuerte (si oyes poco)</span><b class="yn"></b></button>
       <button type="button" class="switch-row" role="switch" data-set="haptics"><img src="./img/p/vibration-mode.svg" alt="" /><span>Vibración</span><b class="yn"></b></button>
       <button type="button" class="switch-row" role="switch" data-set="flash"><img src="./img/p/light-bulb.svg" alt="" /><span>La pantalla parpadea</span><b class="yn"></b></button>
+      <button type="button" class="switch-row" role="switch" data-set="insist"><img src="./img/p/repeat-button.svg" alt="" /><span>Repetir el aviso si no contesto</span><b class="yn"></b></button>
       <button type="button" class="switch-row" role="switch" data-set="voiceConfirm"><img src="./img/p/speaking-head.svg" alt="" /><span>Leer los avisos en voz alta</span><b class="yn"></b></button>
       <button type="button" class="switch-row" role="switch" data-set="autoPlay"><img src="./img/p/studio-microphone.svg" alt="" /><span>Poner mi mensaje de voz al avisar</span><b class="yn"></b></button>
       <button type="button" class="btn btn-primary btn-wide" id="testAlertBtn"><img class="btn-picto" src="./img/p/bell.svg" alt="" /><span>Probar cómo avisa</span></button>
@@ -237,6 +242,37 @@
 
 <!-- Runtime de Capacitor: define window.Capacitor dentro del APK nativo.
      En un navegador normal queda inerte (isNativePlatform() = false). -->
+<!-- Si el navegador es demasiado antiguo para la app, o no llega a cargar,
+     decirlo claro en vez de dejar la pantalla en blanco. (Código antiguo a
+     propósito: tiene que funcionar justo donde lo moderno no funciona.) -->
+<script>
+(function () {
+  var shown = false;
+  function fail() {
+    if (window.__rmReady || shown) return;
+    shown = true;
+    var d = document.createElement("div");
+    d.setAttribute("role", "alert");
+    d.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;overflow:auto;background:#F7F2EA;color:#1C1A2E;" +
+      "padding:48px 24px;text-align:center;font:700 22px/1.4 system-ui,-apple-system,Roboto,sans-serif";
+    d.innerHTML = '<div style="font-size:64px;margin-bottom:12px">&#9888;&#65039;</div>' +
+      '<div style="font-size:30px;font-weight:800;margin-bottom:14px">No he podido arrancar</div>' +
+      '<p style="margin:0 0 14px">Comprueba que hay internet y vuelve a intentarlo.</p>' +
+      '<p style="margin:0 0 26px;font-size:19px;color:#4A4760">Si sigue igual, puede que el navegador de este m&oacute;vil sea demasiado antiguo. ' +
+      'Actual&iacute;zalo (Chrome, o el iPhone) y vuelve a abrirme.</p>' +
+      '<button type="button" style="font:800 22px system-ui,-apple-system,Roboto,sans-serif;padding:18px 30px;border-radius:999px;border:0;background:#2F45D8;color:#fff">Volver a intentarlo</button>';
+    d.getElementsByTagName("button")[0].onclick = function () { location.reload(); };
+    document.body.appendChild(d);
+  }
+  window.__rmFail = fail;
+  window.addEventListener("error", function (e) {
+    var m = String((e && e.message) || "");
+    if (/SyntaxError/.test(m) || (e && e.error && e.error.name === "SyntaxError")) setTimeout(fail, 300);
+  }, true);
+  setTimeout(fail, 25000);
+})();
+</script>
+<script nomodule>window.__rmFail && window.__rmFail();</script>
 <script src="./js/capacitor.js"></script>
 <script type="module" src="./js/app.js"></script>
 </body>

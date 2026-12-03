@@ -10,7 +10,7 @@ export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
 export function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, (c) =>
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
@@ -34,6 +34,10 @@ export function haptic(pattern = 15) {
    del móvil vuelva atrás dentro de la app (y no la cierre).
    ========================================================= */
 const handlers = {};
+function callShow(name) {
+  const h = handlers[name];
+  if (h && h.onShow) h.onShow();
+}
 let current = "home";
 
 export function onScreen(name, h) { handlers[name] = h; }
@@ -63,18 +67,18 @@ function show(name, dir = "fwd") {
 }
 
 export function go(name, { replace = false } = {}) {
-  if (name === current && !replace) { handlers[name]?.onShow?.(); return; }
+  if (name === current && !replace) { callShow(name); return; }
   show(name, "fwd");
   const st = { s: name };
   try { replace ? history.replaceState(st, "") : history.pushState(st, ""); } catch {}
-  handlers[name]?.onShow?.();
+  callShow(name);
 }
 export function back() { history.back(); }
 /** Vuelve al inicio desde cualquier sitio. */
 export function home() {
   show("home", "back");
   try { history.replaceState({ s: "home" }, ""); } catch {}
-  handlers.home?.onShow?.();
+  callShow("home");
 }
 
 export function initRouter() {
@@ -88,7 +92,7 @@ export function initRouter() {
     const target = (e.state && e.state.s) || "home";
     if (target === current) return;
     show(target, "back");
-    handlers[target]?.onShow?.();
+    callShow(target);
   });
 }
 

@@ -5,6 +5,7 @@
    ============================================================ */
 
 import { Dictation } from "./speech.js";
+import { Install, iosStepsHTML } from "./install.js";
 import { $, esc, picto, go, home, lockOverlay, haptic, toast } from "./ui.js";
 
 let app = null;
@@ -27,6 +28,22 @@ const STEPS = [
       <p>Mis avisos se <b>ven</b>, se <b>notan</b> y se <b>oyen</b>.</p>
       <div class="w-actions">
         <button type="button" class="btn btn-primary" data-next><span>Empezar</span></button>
+      </div>`,
+  },
+  {
+    // En el iPhone, sin estar en la pantalla de inicio no hay avisos con la
+    // app cerrada. Y lo que se apunte en Safari no pasa al icono: mejor
+    // instalar ANTES de configurar nada.
+    id: "iphone",
+    when: () => !app.isNative && Install.iosNeedsInstall(),
+    html: () => `
+      <img class="w-pic w-pic-sm" src="./img/p/house.svg" alt="">
+      <h1 data-focus>Primero, ponme en tu pantalla de inicio</h1>
+      <p>En el iPhone, solo así podré avisarte con la app cerrada.</p>
+      ${iosStepsHTML()}
+      <p class="w-small">Después, sigue desde el icono nuevo.</p>
+      <div class="w-actions">
+        <button type="button" class="btn" data-next><span>Seguir aquí de todos modos</span></button>
       </div>`,
   },
   {
@@ -124,6 +141,7 @@ const STEPS = [
       <img class="w-pic" src="./img/p/bell.svg" alt="">
       <h1 data-focus>Una última cosa</h1>
       <p>Ahora el móvil te preguntará si puedo avisarte. Pulsa <b>«Permitir»</b>.</p>
+      ${app.isNative ? "" : `<p class="w-small">Así te avisaré aunque cierres la app. Para eso guardo una copia de tus avisos en internet.</p>`}
       <div class="perm-demo" aria-hidden="true">
         ¿Permitir que <b>RecuérdaME</b> te envíe notificaciones?
         <div class="pd-row"><span class="pd-btn">No permitir</span><span class="pd-btn yes">Permitir</span></div>
@@ -135,6 +153,24 @@ const STEPS = [
       haptic();
       const ok = await app.requestNotify();
       if (!ok && !app.isNative) toast("Sin permiso, solo podré avisarte con RecuérdaME abierta.");
+      next();
+    }),
+  },
+  {
+    id: "icono",
+    when: () => !app.isNative && Install.canPrompt(),
+    html: () => `
+      <img class="w-pic w-app" src="./icons/icon-192.png" alt="">
+      <h1 data-focus>¿Pongo mi icono en tu pantalla de inicio?</h1>
+      <p>Así me encontrarás fácil, como el teléfono o el WhatsApp.</p>
+      <div class="w-actions">
+        <button type="button" class="btn btn-primary" id="wInstall"><span>Sí, ponlo</span></button>
+        <button type="button" class="btn" data-next><span>Ahora no</span></button>
+      </div>`,
+    bind: (el) => el.querySelector("#wInstall").addEventListener("click", async () => {
+      haptic();
+      const ok = await Install.prompt();
+      if (ok) toast("¡Hecho! Ya tienes mi icono en la pantalla de inicio.");
       next();
     }),
   },
@@ -198,6 +234,9 @@ async function finish(openNew) {
   if (running) lockOverlay(false);
   running = false;
   await app.setSetting("tutorialDone", true);
+  // Si ya había permiso (no hizo falta preguntar), activar igualmente los
+  // avisos con la app cerrada.
+  app.enableBackground && app.enableBackground().catch(() => {});
   home();
   if (openNew) app.newReminder();
 }

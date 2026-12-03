@@ -282,11 +282,23 @@ export function scheduleText(r, now = Date.now()) {
   return repeatLabel(r) + " a " + spokenTime(r.at);
 }
 
-/** "dentro de 5 minutos", "dentro de 2 horas y media", "hace 1 hora" */
+/**
+ * "dentro de 5 minutos", "dentro de 2 horas y media", "hace 1 hora";
+ * y si es otro día, en días de calendario: "mañana", "pasado mañana",
+ * "dentro de 4 días", "ayer" (nadie entiende bien "dentro de 32 horas").
+ */
 export function relText(ts, now = Date.now()) {
   const diff = ts - now;
   const mins = Math.round(Math.abs(diff) / MIN);
   if (mins < 1) return "ahora mismo";
+  const days = Math.round((startOfDay(ts) - startOfDay(now)) / DAY);
+  if (days !== 0 && mins >= 6 * 60) {
+    if (days === 1) return "mañana";
+    if (days === 2) return "pasado mañana";
+    if (days === -1) return "ayer";
+    if (days === -2) return "anteayer";
+    return days > 0 ? "dentro de " + days + " días" : "hace " + -days + " días";
+  }
   let s;
   if (mins < 60) s = mins + (mins === 1 ? " minuto" : " minutos");
   else if (mins >= 36 * 60) { const dd = Math.round(mins / (24 * 60)); s = dd + (dd === 1 ? " día" : " días"); }

@@ -10,6 +10,9 @@
 import { API } from "./config.js";
 
 export const Push = {
+  /** Preferencias de este móvil que el servidor necesita saber. */
+  prefs: { insist: true },
+
   supported() {
     return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   },
@@ -54,7 +57,7 @@ export const Push = {
       const r = await fetch(API + "/api/push/subscribe", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ code, role, subscription: sub.toJSON() }),
+        body: JSON.stringify({ code, role, subscription: sub.toJSON(), ...this.prefs }),
       });
       return r.ok ? "ok" : "error";
     } catch (e) {
@@ -112,7 +115,7 @@ export const Push = {
         await fetch(API + "/api/push/subscribe", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ code, role, subscription: sub.toJSON() }),
+          body: JSON.stringify({ code, role, subscription: sub.toJSON(), ...this.prefs }),
         }).catch(() => {});
       }
     } catch {}

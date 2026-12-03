@@ -28,7 +28,7 @@ export const Recorder = {
     return new Promise((resolve, reject) => {
       if (!mediaRecorder) return reject(new Error("sin-grabacion"));
       mediaRecorder.onstop = () => {
-        const blob = new Blob(chunks, { type: chunks[0]?.type || "audio/webm" });
+        const blob = new Blob(chunks, { type: (chunks[0] && chunks[0].type) || "audio/webm" });
         const duration = Math.round((Date.now() - startedAt) / 1000);
         cleanup();
         resolve({ blob, duration });

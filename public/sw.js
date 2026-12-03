@@ -3,7 +3,7 @@
    · Muestra los avisos que manda el servidor (Web Push) aunque
      la app esté cerrada, y al tocarlos abre el aviso grande. */
 
-const CACHE = "recuerdame-v8";
+const CACHE = "recuerdame-v9";
 
 // Lo imprescindible: si falta algo de aquí, no se instala.
 const SHELL = [
@@ -13,13 +13,14 @@ const SHELL = [
   "./js/settings-ui.js", "./js/welcome.js", "./js/sound.js",
   "./js/db.js", "./js/audio.js", "./js/speech.js",
   "./js/sync.js", "./js/push.js", "./js/native.js",
-  "./js/config.js", "./js/capacitor.js", "./icons/icon.svg",
-  "./icons/icon-192.png",
+  "./js/config.js", "./js/capacitor.js", "./js/install.js",
+  "./icons/icon.svg", "./icons/icon-192.png",
 ];
 
 // Letra y dibujos: se guardan uno a uno (si alguno falla, no pasa nada).
 // Si añades un dibujo nuevo en img/p/, añádelo también aquí.
 const EXTRA = [
+  "./icons/icon-180.png",
   "./fonts/atkinson-hyperlegible-next-latin-400-normal.woff2", "./fonts/atkinson-hyperlegible-next-latin-700-normal.woff2",
   "./fonts/atkinson-hyperlegible-next-latin-800-normal.woff2", "./img/p/alarm-clock.svg",
   "./img/p/bell.svg", "./img/p/calendar.svg",

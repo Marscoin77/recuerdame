@@ -5,7 +5,7 @@ process.env.TZ = "Europe/Madrid";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  MIN, HOUR, atTime, addDays, startOfDay, occurrenceOn, lastOccurrence, nextOccurrence,
+  MIN, HOUR, DAY, atTime, addDays, startOfDay, occurrenceOn, lastOccurrence, nextOccurrence,
   pendingOccurrence, occurrencesBetween, occStatus, itemsOfDay, markDone, undoDone, snooze,
   normalize, spokenTime, relText, whenText, scheduleText, repeatLabel, dayName,
 } from "../public/js/reminders.js";
@@ -133,6 +133,15 @@ test("textos en español", () => {
   assert.equal(relText(now + 90 * MIN, now), "dentro de 1 hora y media");
   assert.equal(relText(now + 4 * HOUR, now), "dentro de 4 horas");
   assert.equal(relText(now - 2 * HOUR, now), "hace 2 horas");
+  // Otro día: en días, no en horas
+  assert.equal(relText(now + 32 * HOUR, now), "mañana");
+  assert.equal(relText(now + 2 * DAY, now), "pasado mañana");
+  assert.equal(relText(now + 4 * DAY, now), "dentro de 4 días");
+  assert.equal(relText(now - 20 * HOUR, now), "ayer");
+  assert.equal(relText(now - 3 * DAY, now), "hace 3 días");
+  // Pasada la medianoche pero cerca: mejor en horas
+  const late = D("2026-12-03T23:30");
+  assert.equal(relText(late + 45 * MIN, late), "dentro de 45 minutos");
   assert.equal(whenText(D("2026-12-04T09:00"), now), "Mañana a las 9 de la mañana");
   assert.equal(dayName(D("2026-12-05T09:00"), now), "pasado mañana");
   assert.equal(dayName(D("2026-12-07T09:00"), now), "el lunes");

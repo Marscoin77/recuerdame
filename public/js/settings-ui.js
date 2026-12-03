@@ -12,7 +12,7 @@ import { startWelcome } from "./welcome.js";
 
 let app = null;
 
-const SWITCH_DEFAULTS = { sound: true, loud: false, haptics: true, flash: true, voiceConfirm: true, autoPlay: true };
+const SWITCH_DEFAULTS = { sound: true, loud: false, haptics: true, flash: true, insist: true, voiceConfirm: true, autoPlay: true };
 
 /* =========================================================
    ABRIR
@@ -86,6 +86,15 @@ export function bindSettings(appRef) {
     if (key === "sound" && cur && app.settings.haptics === false && app.settings.flash === false) {
       toast("Cuidado: sin sonido, sin vibración y sin parpadeo, el aviso será difícil de notar.");
     }
+    if (key === "insist") {
+      // Lo usan las notificaciones del móvil y el servidor (app cerrada).
+      Push.prefs.insist = !cur;
+      app.scheduleAll();
+      if (app.settings.push && app.settings.syncCode && !app.isNative) {
+        Push.refresh(app.settings.syncCode, app.settings.role || "owner").catch(() => {});
+      }
+      if (cur) toast("Vale: si no contestas, no te lo repetiré.");
+    }
   }));
 
   $("#testAlertBtn").addEventListener("click", () => { haptic(); app.testAlert(); });
@@ -139,8 +148,15 @@ async function changeRole(role) {
   }
   await app.setSetting("role", role);
   paintRole();
-  if (role === "caregiver" && !app.settings.syncCode) await joinFlow("caregiver");
-  else if (app.settings.push && app.settings.syncCode && !app.isNative) Push.refresh(app.settings.syncCode, role).catch(() => {});
+  if (role === "caregiver" && (!app.settings.syncCode || app.settings.syncMine)) {
+    // El código de este móvil (si lo hay) es suyo, no el de su familiar.
+    const joined = await joinFlow("caregiver");
+    if (!joined && app.settings.syncCode) {
+      await app.setSetting("role", "owner");
+      paintRole(); paint();
+      return toast("Sin el código de tu familiar, este móvil sigue como estaba.");
+    }
+  } else if (app.settings.push && app.settings.syncCode && !app.isNative) Push.refresh(app.settings.syncCode, role).catch(() => {});
   app.scheduleAll();
   app.renderHome();
   paint();
@@ -224,7 +240,10 @@ function joinFlow(role) {
       okBtn.disabled = true;
       try {
         const { total } = await Sync.pull(code);
+        const old = app.settings.syncCode;
+        if (old && old !== code && !app.isNative) await Push.disable(old).catch(() => {});
         await app.setSetting("syncCode", code);
+        await app.setSetting("syncMine", false);
         if (app.settings.push && !app.isNative) await Push.enable(code, app.settings.role || "owner");
         done(true);
         paint();
@@ -268,7 +287,9 @@ async function disconnect() {
   const code = app.settings.syncCode;
   if (!app.isNative) await Push.disable(code).catch(() => {});
   await app.setSetting("push", false);
+  await app.setSetting("pushOff", true); // lo ha quitado a propósito: no reactivarlo solo
   await app.setSetting("syncCode", null);
+  await app.setSetting("syncMine", false);
   paint();
   app.renderHome();
   toast("Desconectado.");
@@ -313,6 +334,7 @@ async function togglePush() {
   if (sw.getAttribute("aria-checked") === "true") {
     await Push.disable(app.settings.syncCode).catch(() => {});
     await app.setSetting("push", false);
+    await app.setSetting("pushOff", true);
     paintPush();
     toast("Ya no avisaré con la app cerrada.");
     return;
@@ -327,6 +349,7 @@ async function togglePush() {
   sw.disabled = false;
   if (res === "ok") {
     await app.setSetting("push", true);
+    await app.setSetting("pushOff", false);
     toast("Listo: te avisaré aunque la app esté cerrada.");
   } else if (res === "denied") {
     await ask({
@@ -340,7 +363,7 @@ async function togglePush() {
 }
 
 /** En el APK: pedir el permiso de notificaciones y el de "alarmas y recordatorios". */
-async function fixPermissions() {
+export async function fixPermissions() {
   haptic();
   let st = await Native.status();
   if (!st.notify && !(await Native.requestPermission())) {

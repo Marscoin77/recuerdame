@@ -25,7 +25,8 @@ export const KINDS = [
   { id: "otra",      label: "Otra cosa",  title: "",                          picto: "memo",                      emoji: "📝", tint: "#F3ECE2", ink: "#5B3A1A", section: "otros", custom: true },
 ];
 
-const BY_ID = Object.fromEntries(KINDS.map((k) => [k.id, k]));
+const BY_ID = {};
+for (const k of KINDS) BY_ID[k.id] = k;
 
 // Notas de la versión anterior (sin "kind"): dibujo según su apartado.
 const LEGACY = {

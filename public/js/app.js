@@ -10,14 +10,18 @@ import { kindOf, PICTO } from "./kinds.js";
 import { Sync } from "./sync.js";
 import { Push } from "./push.js";
 import { Native } from "./native.js";
+import { Install, iosStepsHTML } from "./install.js";
 import { cheer, startAlarm, stopAlarm, keepScreenOn, unlockAudio, vibrate, chime } from "./sound.js";
 import {
   $, $$, esc, picto, go, back, home, onScreen, initRouter, currentScreen,
-  ask, toast, haptic, setHaptics, longPress, lockOverlay,
+  ask, sheet, toast, haptic, setHaptics, longPress, lockOverlay,
 } from "./ui.js";
 import { openWizard } from "./wizard.js";
-import { bindSettings, openSettings } from "./settings-ui.js";
+import { bindSettings, openSettings, fixPermissions } from "./settings-ui.js";
 import { startWelcome } from "./welcome.js";
+
+// Si se llega aquí, el navegador entiende la app (ver el aviso de index.html).
+window.__rmReady = true;
 
 /* ---------- Estado compartido ---------- */
 export const app = {
@@ -41,6 +45,9 @@ async function init() {
   }
   applyTheme();
   setHaptics(app.settings.haptics !== false);
+  Push.prefs.insist = app.settings.insist !== false;
+  // Que el navegador no borre nunca los avisos para hacer sitio.
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); } catch {}
   initRouter();
   bindHome();
   bindAlert();
@@ -62,7 +69,11 @@ async function init() {
 
   if (app.settings.push && app.settings.syncCode && !Native.isApp) {
     Push.refresh(app.settings.syncCode, app.settings.role || "owner").catch(() => {});
+  } else if (app.settings.tutorialDone) {
+    // Ya dio permiso para avisar, pero nadie activó los avisos con la app cerrada.
+    app.enableBackground().catch(() => {});
   }
+  window.addEventListener("online", () => { app.enableBackground().catch(() => {}); });
 
   // Desbloquear el audio en el primer toque (para que el aviso pueda sonar).
   const unlock = () => { unlockAudio(); window.removeEventListener("pointerdown", unlock, true); };
@@ -158,6 +169,7 @@ function bindHome() {
   $("#addBtn2").addEventListener("click", () => { haptic(); newReminder(); });
   $("#allBtn").addEventListener("click", () => { haptic(); openAll(); });
   $("#callBtn").addEventListener("click", callFamily);
+  $("#warnCard").addEventListener("click", fixBackground);
 
   longPress($("#gearBtn"), {
     ms: 1500,
@@ -212,7 +224,7 @@ function renderSky(now, todayItems) {
 }
 
 function doneTime(note, occ) {
-  const e = (note.reminder?.log || []).find((x) => Math.abs(x.occ - occ) < 60000);
+  const e = ((note.reminder && note.reminder.log) || []).find((x) => Math.abs(x.occ - occ) < 60000);
   return e ? "Hecho a las " + R.hm(e.done) : "Hecho";
 }
 
@@ -301,8 +313,87 @@ export async function renderHome() {
       ? `<b>Estás ayudando a tu familiar</b>Lo que añadas aquí le aparecerá en su móvil (código ${esc(app.settings.syncCode)}).`
       : `<b>Modo familiar</b>Abre los ajustes (mantén pulsada la rueda) y escribe el código de tu familiar.`;
   } else banner.hidden = true;
+
+  paintWarn(app.settings.role !== "caregiver" && notes.some((n) => R.isActive(n)));
 }
 app.renderHome = renderHome;
+
+/* =========================================================
+   ¿PUEDO AVISAR CON LA APP CERRADA?
+   Si algo lo impide, se dice en el inicio (no escondido en
+   Ajustes) y se arregla desde ahí con un toque.
+   ========================================================= */
+const WARN = {
+  ios: ["En el iPhone, ponme en la pantalla de inicio", "Si no, solo puedo avisarte con RecuérdaME abierta."],
+  unsupported: ["Así no puedo avisarte con la app cerrada", "Este navegador no me deja."],
+  denied: ["No tengo permiso para avisarte", "Ahora solo puedo avisarte con RecuérdaME abierta."],
+  ask: ["Déjame avisarte con la app cerrada", "Hace falta tu permiso."],
+  error: ["Todavía no puedo avisarte con la app cerrada", "No he podido activarlo."],
+  "native-notify": ["No tengo permiso para avisarte", "Sin él, los avisos no sonarán."],
+  "native-exact": ["Falta un permiso para avisarte a la hora exacta", "Sin él, los avisos pueden llegar tarde."],
+};
+let warnProblem = null, warnSeq = 0, warnHas = false;
+
+/** Qué impide avisar con la app cerrada (null si nada). */
+async function backgroundProblem() {
+  if (app.settings.role === "caregiver") return null;
+  if (Native.isApp) {
+    const st = await Native.status();
+    return !st.notify ? "native-notify" : !st.exact ? "native-exact" : null;
+  }
+  if (Install.iosNeedsInstall()) return "ios";
+  if (!Push.supported()) return "unsupported";
+  if (Notification.permission === "denied") return "denied";
+  if (Notification.permission === "default") return "ask";
+  if (app.settings.pushOff || !navigator.onLine || enabling) return null;
+  if (app.settings.push && app.settings.syncCode && (await Push.isSubscribed())) return null;
+  return "error";
+}
+
+async function paintWarn(hasReminders = warnHas) {
+  warnHas = hasReminders;
+  const seq = ++warnSeq;
+  const p = hasReminders ? await backgroundProblem().catch(() => null) : null;
+  if (seq !== warnSeq) return;
+  warnProblem = p;
+  $("#warnCard").hidden = !p;
+  if (p) { $("#warnTitle").textContent = WARN[p][0]; $("#warnText").textContent = WARN[p][1]; }
+}
+
+async function fixBackground() {
+  haptic();
+  const p = warnProblem;
+  const ok = [{ label: "Entendido", value: true, kind: "primary" }];
+  if (p === "native-notify" || p === "native-exact") {
+    await fixPermissions();
+  } else if (p === "ask") {
+    await app.requestNotify();
+  } else if (p === "error") {
+    toast("Lo intento otra vez…");
+    const r = await app.enableBackground();
+    toast(r === "ok" ? "¡Listo! Ya puedo avisarte con la app cerrada." : "No he podido. Comprueba que hay internet y prueba más tarde.");
+  } else if (p === "ios") {
+    await sheet(`
+      <h2 class="dlg-title" id="dlgTitle">Ponme en tu pantalla de inicio</h2>
+      <p class="dlg-text">Así podré avisarte aunque cierres la app.</p>
+      ${iosStepsHTML()}
+      <div class="dlg-actions"><button type="button" class="btn btn-primary" id="iosOk"><span>Entendido</span></button></div>`,
+    (card, done) => card.querySelector("#iosOk").addEventListener("click", () => done(true)));
+  } else if (p === "denied") {
+    await ask({
+      icon: "bell", title: "Hace falta darme permiso",
+      text: "En los ajustes del móvil o del navegador, busca RecuérdaME y permite las notificaciones. Si no sabes cómo, enséñale este mensaje a un familiar.",
+      buttons: ok,
+    });
+  } else if (p === "unsupported") {
+    await ask({
+      icon: "bell", title: "Ábreme con Chrome",
+      text: "Este navegador no me deja avisarte con la app cerrada. Si me has abierto desde otra app (WhatsApp, Facebook…), toca los tres puntos ⋮ y elige «Abrir en Chrome».",
+      buttons: ok,
+    });
+  }
+  paintWarn();
+}
 
 function callFamily() {
   haptic();
@@ -663,7 +754,7 @@ function showAlert({ note, occ, kind }) {
   // Si nadie lo confirma, volver a mandar la notificación del sistema.
   clearInterval(nudgeTimer);
   let count = 0;
-  if (!pre) nudgeTimer = setInterval(() => {
+  if (!pre && s.insist !== false) nudgeTimer = setInterval(() => {
     if (!alertCur || ++count > 3) { clearInterval(nudgeTimer); return; }
     notifySystem("🔔 Sigue pendiente: " + title, "Toca para verlo.", note.id, true);
   }, 5 * 60 * 1000);
@@ -758,7 +849,7 @@ export function scheduleAll() {
     if (!Native.isApp) return;
     try {
       const notes = app.settings.role === "caregiver" ? [] : await Notes.all();
-      await Native.sync(notes, { noteTitle });
+      await Native.sync(notes, { noteTitle, insist: app.settings.insist !== false });
     } catch (e) { console.warn(e); }
   }, 400);
 }
@@ -766,13 +857,42 @@ app.scheduleAll = scheduleAll;
 
 /** Pide permiso para avisar (con explicación previa en la bienvenida). */
 app.requestNotify = async () => {
+  let ok = false;
   try {
     if (Native.isApp) return await Native.requestPermission();
     if ("Notification" in window && Notification.permission === "default") {
-      return (await Notification.requestPermission()) === "granted";
-    }
-    return "Notification" in window && Notification.permission === "granted";
-  } catch { return false; }
+      ok = (await Notification.requestPermission()) === "granted";
+    } else ok = "Notification" in window && Notification.permission === "granted";
+  } catch { ok = false; }
+  // Con permiso, que avise también con la app cerrada (sin pasar por Ajustes).
+  if (ok) app.enableBackground().catch(() => {});
+  return ok;
+};
+
+/**
+ * Web: activa los avisos con la app cerrada (Web Push) en cuanto hay
+ * permiso. Una persona mayor no va a buscarlo en Ajustes, y sin esto la
+ * web solo avisa mientras está abierta. Necesita una copia en la nube
+ * (el servidor es quien envía el aviso a su hora).
+ * No se activa si la persona lo apagó a propósito, ni en el móvil de un
+ * familiar, ni en la app Android (allí avisa el propio móvil).
+ */
+let enabling = null;
+app.enableBackground = () => {
+  if (enabling) return enabling;
+  enabling = (async () => {
+    const s = app.settings;
+    if (Native.isApp || s.role === "caregiver" || s.pushOff || !navigator.onLine) return "skip";
+    if (!Push.supported() || Notification.permission !== "granted") return "skip";
+    if (s.push && s.syncCode && (await Push.isSubscribed())) return "ok";
+    let code = null;
+    try { code = await app.ensureSyncCode(); } catch {}
+    if (!code) return "error";
+    const res = await Push.enable(code, "owner");
+    if (res === "ok") await app.setSetting("push", true);
+    return res;
+  })().finally(() => { enabling = null; paintWarn(); });
+  return enabling;
 };
 
 /* =========================================================
@@ -808,6 +928,7 @@ app.ensureSyncCode = async () => {
   const code = await Sync.pair();
   await Sync.push(code);
   await app.setSetting("syncCode", code);
+  await app.setSetting("syncMine", true); // creado aquí (no es el de un familiar)
   return code;
 };
 
@@ -824,6 +945,7 @@ function registerSW() {
 
 /* Utilidades exportadas para otros módulos */
 app.uid = uid;
+app.Install = Install;
 app.Notes = Notes;
 app.Blobs = Blobs;
 app.home = home;

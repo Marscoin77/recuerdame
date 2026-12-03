@@ -197,7 +197,7 @@ function render() {
   const body = $("#wzBody");
   const dock = $("#wzDock");
   dock.hidden = true; dock.innerHTML = "";
-  const seg = SEG[wz.step] ?? 0;
+  const seg = SEG[wz.step] || 0;
   [...$("#wzProgress").children].forEach((el, i) => {
     el.className = wz.step === "saved" ? "done" : i < seg ? "done" : i === seg ? "on" : "";
   });
@@ -301,7 +301,7 @@ const STEPS = {
       const order = [1, 2, 3, 4, 5, 6, 0];
       return `<h1 class="wz-q" data-focus>¿Qué día de la semana?</h1>
         <div class="grid2">${order.map((d) => `<button type="button" class="daybtn ${d === 0 || d === 6 ? "weekend" : ""} ${wz.weekday === d ? "sel" : ""}" data-wd="${d}">
-          <span class="d-n" style="font-size:1.35rem">${R.cap(R.DIAS[d])}</span></button>`).join("")}</div>`;
+          <span class="d-n d-name">${R.cap(R.DIAS[d])}</span></button>`).join("")}</div>`;
     },
     bind: (body) => body.querySelectorAll("[data-wd]").forEach((b) => b.addEventListener("click", () => {
       haptic(); wz.weekday = +b.dataset.wd; wz.dirty = true; afterWhenChain();

@@ -113,7 +113,11 @@ export default {
         const role = body.role === "caregiver" ? "caregiver" : "owner";
         const list = (await env.AUDIO_KV.get(subsKey(code), { type: "json" })) || [];
         const filtered = list.filter((s) => s.endpoint !== body.subscription.endpoint);
-        filtered.push({ endpoint: body.subscription.endpoint, keys: body.subscription.keys, role, added: Date.now() });
+        filtered.push({
+          endpoint: body.subscription.endpoint, keys: body.subscription.keys, role,
+          insist: body.insist !== false, // repetir el aviso si no se confirma
+          added: Date.now(),
+        });
         await env.AUDIO_KV.put(subsKey(code), JSON.stringify(filtered));
         // Índice de espacios con push
         const idx = (await env.AUDIO_KV.get("pushidx", { type: "json" })) || [];
@@ -152,7 +156,9 @@ export default {
         if (!body || !body.code || !body.endpoint) return json({ error: "formato" }, 400);
         const code = cleanCode(body.code);
         const list = (await env.AUDIO_KV.get(subsKey(code), { type: "json" })) || [];
-        await env.AUDIO_KV.put(subsKey(code), JSON.stringify(list.filter((s) => s.endpoint !== body.endpoint)));
+        const rest = list.filter((s) => s.endpoint !== body.endpoint);
+        await env.AUDIO_KV.put(subsKey(code), JSON.stringify(rest));
+        if (!rest.length) await dropFromIndex(env, [code]); // el Cron ya no tiene que mirarlo
         return json({ ok: true });
       }
 
@@ -216,24 +222,34 @@ export default {
   },
 };
 
+/** Quita códigos del índice de push (ya no tienen ningún móvil suscrito). */
+async function dropFromIndex(env, codes) {
+  const idx = (await env.AUDIO_KV.get("pushidx", { type: "json" })) || [];
+  const rest = idx.filter((c) => !codes.includes(c));
+  if (rest.length !== idx.length) await env.AUDIO_KV.put("pushidx", JSON.stringify(rest));
+}
+
 export async function runReminders(env, { now = Date.now(), send = sendPush } = {}) {
   if (!env.VAPID_PRIVATE_JWK) return; // push no configurado todavía
   const idx = (await env.AUDIO_KV.get("pushidx", { type: "json" })) || [];
   const GRACE = 20 * MIN;       // margen para "no confirmado" (familia)
   const STALE = 60 * MIN;       // no disparar avisos principales más viejos que esto
   const PRE = 30 * MIN;         // aviso previo: media hora antes
+  const FOLLOW = [5 * MIN, 15 * MIN]; // insistir si no lo confirma
   const defaultTz = validTz(env.DEFAULT_TZ) ? env.DEFAULT_TZ : "Europe/Madrid";
+  const empty = [];             // códigos sin ningún móvil suscrito
 
   for (const code of idx) {
     try {
       const subs = (await env.AUDIO_KV.get(subsKey(code), { type: "json" })) || [];
-      if (!subs.length) continue;
+      if (!subs.length) { empty.push(code); continue; }
       const space = await env.AUDIO_KV.get(spaceKey(code), { type: "json" });
       if (!space || !Array.isArray(space.notes)) continue;
 
       const fired = (await env.AUDIO_KV.get(firedKey(code), { type: "json" })) || {};
       const owners = subs.filter((s) => s.role !== "caregiver");
       const carers = subs.filter((s) => s.role === "caregiver");
+      const insisters = owners.filter((s) => s.insist !== false);
       const dead = new Set();   // endpoints caducados a limpiar
       let changed = false;
 
@@ -279,6 +295,21 @@ export async function runReminders(env, { now = Date.now(), send = sendPush } = 
             });
           }
 
+          // Si no lo confirma, insistir: «Sigue pendiente» a los 5 y a los 15
+          // minutos (contados desde «Recuérdamelo en 10 minutos», si lo pospuso).
+          // Quien oye poco puede no haber oído el primero.
+          const base = r.snoozeUntil && Math.abs(r.at - occ) < MIN ? r.snoozeUntil : occ;
+          for (const step of FOLLOW) {
+            const t = base + step;
+            if (t <= now && now - t < 10 * MIN) {
+              await fire(insisters, `${n.id}:${base}:f${step / MIN}`, {
+                kind: "main", noteId: n.id,
+                title: "🔔 Sigue pendiente: " + title,
+                body: "Todavía no lo has marcado como hecho. Toca para verlo.",
+              });
+            }
+          }
+
           // A la familia, si algo IMPORTANTE no se confirma en 20 minutos
           if (r.important && carers.length && occ + GRACE <= now && now - occ < STALE + GRACE) {
             await fire(carers, `${n.id}:${occ}:unc`, {
@@ -304,6 +335,7 @@ export async function runReminders(env, { now = Date.now(), send = sendPush } = 
       if (dead.size) {
         const alive = subs.filter((s) => !dead.has(s.endpoint));
         await env.AUDIO_KV.put(subsKey(code), JSON.stringify(alive));
+        if (!alive.length) empty.push(code);
       }
       // Guardar marcas de disparo (podando las de más de 2 días)
       if (changed) {
@@ -313,4 +345,6 @@ export async function runReminders(env, { now = Date.now(), send = sendPush } = 
       }
     } catch { /* un espacio con error no debe parar el resto */ }
   }
+  // Los espacios sin móviles suscritos ya no hace falta mirarlos cada minuto.
+  if (empty.length) await dropFromIndex(env, empty).catch(() => {});
 }

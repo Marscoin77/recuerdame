@@ -22,9 +22,9 @@ function fakeKV(init = {}) {
   };
 }
 
-function setup(notes, { carers = false, owner = true } = {}) {
+function setup(notes, { carers = false, owner = true, insist } = {}) {
   const subs = [];
-  if (owner) subs.push({ endpoint: "https://push.example/owner", keys: {}, role: "owner" });
+  if (owner) subs.push({ endpoint: "https://push.example/owner", keys: {}, role: "owner", ...(insist === false ? { insist: false } : {}) });
   if (carers) subs.push({ endpoint: "https://push.example/carer", keys: {}, role: "caregiver" });
   const kv = fakeKV({ pushidx: ["ABCD-EFGH"], "subs:ABCD-EFGH": subs, "space:ABCD-EFGH": { notes } });
   const sent = [];
@@ -108,12 +108,86 @@ test("una sola vez: avisa a su hora y no si ya está hecho o borrado", async () 
 });
 
 test("importante sin confirmar: a los 20 minutos avisa a la familia", async () => {
-  const { env, sent, send } = setup([daily({ important: true })], { carers: true });
+  const { env, sent, send } = setup([daily({ important: true })], { carers: true, insist: false });
   const occ = madrid(2026, 12, 3, 9);
   await runReminders(env, { now: occ + 10 * 1000, send });
   assert.deepEqual(sent.map((s) => s.to + ":" + s.kind), ["owner:main"]);
   await runReminders(env, { now: occ + 21 * MIN, send });
   assert.deepEqual(sent.map((s) => s.to + ":" + s.kind), ["owner:main", "caregiver:unconfirmed"]);
+});
+
+/** Ejecuta el Cron cada minuto entre dos horas (como hace Cloudflare). */
+async function everyMinute(env, send, from, to, onMinute) {
+  for (let t = from; t <= to; t += MIN) {
+    if (onMinute) await onMinute(t);
+    await runReminders(env, { now: t + 2000, send });
+  }
+}
+const at = (s, occ) => Math.round((s.when - occ) / MIN);
+
+test("si no lo confirma, insiste a los 5 y a los 15 minutos (solo a su móvil)", async () => {
+  const { env, sent, send } = setup([daily()], { carers: true });
+  const occ = madrid(2026, 12, 3, 9);
+  const log = [];
+  let now = occ;
+  const spy = (sub, p) => { log.push({ to: sub.role, title: p.title, when: now }); return send(sub, p); };
+  await everyMinute(env, spy, occ, occ + 40 * MIN, (t) => { now = t; });
+  assert.deepEqual(log.map((s) => s.to + "@" + at(s, occ) + " " + s.title), [
+    "owner@0 🔔 Tomar las pastillas",
+    "owner@5 🔔 Sigue pendiente: Tomar las pastillas",
+    "owner@15 🔔 Sigue pendiente: Tomar las pastillas",
+  ]);
+  assert.equal(sent.length, 3);
+});
+
+test("si lo marca hecho a los 3 minutos, ya no insiste", async () => {
+  const { env, sent, send, kv } = setup([daily()]);
+  const occ = madrid(2026, 12, 3, 9);
+  await everyMinute(env, send, occ, occ + 30 * MIN, async (t) => {
+    if (t === occ + 3 * MIN) {
+      const sp = JSON.parse(kv.m.get("space:ABCD-EFGH"));
+      sp.notes[0].reminder.log = [{ occ, done: t }];
+      kv.m.set("space:ABCD-EFGH", JSON.stringify(sp));
+    }
+  });
+  assert.deepEqual(sent.map((s) => s.title), ["🔔 Tomar las pastillas"]);
+});
+
+test("pospuesto: «Otra vez» a los 10 minutos y, si tampoco contesta, insiste después", async () => {
+  const occ = madrid(2026, 12, 3, 9);
+  const { env, send, kv } = setup([daily({ at: occ })]);
+  const log = [];
+  let now = occ;
+  const spy = (sub, p) => { log.push({ title: p.title, when: now }); return send(sub, p); };
+  await everyMinute(env, spy, occ, occ + 45 * MIN, async (t) => {
+    now = t;
+    if (t === occ + 2 * MIN) { // a las 9:02 pulsa «Recuérdamelo en 10 minutos»
+      const sp = JSON.parse(kv.m.get("space:ABCD-EFGH"));
+      sp.notes[0].reminder.snoozeUntil = occ + 12 * MIN;
+      kv.m.set("space:ABCD-EFGH", JSON.stringify(sp));
+    }
+  });
+  assert.deepEqual(log.map((s) => at(s, occ) + " " + s.title), [
+    "0 🔔 Tomar las pastillas",
+    "12 🔔 Otra vez: Tomar las pastillas",
+    "17 🔔 Sigue pendiente: Tomar las pastillas",
+    "27 🔔 Sigue pendiente: Tomar las pastillas",
+  ]);
+});
+
+test("con «Repetir el aviso si no contesto» apagado, avisa una sola vez", async () => {
+  const { env, sent, send } = setup([daily()], { insist: false });
+  const occ = madrid(2026, 12, 3, 9);
+  await everyMinute(env, send, occ, occ + 30 * MIN);
+  assert.deepEqual(sent.map((s) => s.title), ["🔔 Tomar las pastillas"]);
+});
+
+test("los códigos que ya no tienen ningún móvil dejan de revisarse", async () => {
+  const { env, send, kv } = setup([daily()]);
+  kv.m.set("pushidx", JSON.stringify(["ABCD-EFGH", "ZZZZ-0000"]));
+  kv.m.set("subs:ZZZZ-0000", "[]");
+  await runReminders(env, { now: madrid(2026, 12, 3, 12), send });
+  assert.deepEqual(JSON.parse(kv.m.get("pushidx")), ["ABCD-EFGH"]);
 });
 
 test("«Recuérdamelo en 10 minutos» también llega con la app cerrada", async () => {
