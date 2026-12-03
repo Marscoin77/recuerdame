@@ -1,313 +1,279 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-font="1" data-contrast="normal">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#1E7A3C" />
-  <meta name="description" content="RecuérdaME — recordatorios con tu propia voz, para personas mayores." />
+  <meta name="theme-color" content="#F7F2EA" />
+  <meta name="description" content="RecuérdaME — avisos muy fáciles para personas mayores: grandes, con dibujos, y que se ven aunque no se oigan." />
   <title>RecuérdaME</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-180.png" />
+  <link rel="preload" href="./fonts/atkinson-hyperlegible-next-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="./fonts/atkinson-hyperlegible-next-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
-<body data-contrast="normal" data-font="1">
+<body>
 
-  <!-- ============ CABECERA ============ -->
-  <header class="topbar" id="topbar">
-    <button class="icon-btn back-btn" id="backBtn" aria-label="Volver atrás" hidden>
-      <span class="icon">⬅️</span><span class="back-text">Atrás</span>
-    </button>
-    <div class="brand" id="brand">
-      <span class="brand-logo">🎙️</span>
-      <span class="brand-name">Recuérda<b>ME</b></span>
-    </div>
-    <button class="icon-btn gear-btn" id="settingsBtn" aria-label="Ajustes">
-      <span class="icon">⚙️</span>
-    </button>
-  </header>
-
-  <main id="main">
-
-    <!-- ============ INICIO ============ -->
-    <section class="screen" id="screen-home" data-screen="home">
-      <h1 class="screen-title" id="homeTitle">¿Qué quieres recordar?</h1>
-      <div class="home-grid" id="homeGrid">
-        <button class="tile" data-section="salud" style="--c:#1E7A3C;--bg:#E4F4EB">
-          <span class="tile-emoji">🏥</span><span class="tile-label">Salud</span>
-        </button>
-        <button class="tile" data-section="casa" style="--c:#C05800;--bg:#FDEEDE">
-          <span class="tile-emoji">🏠</span><span class="tile-label">Casa</span>
-        </button>
-        <button class="tile" data-section="ocio" style="--c:#7B2D9A;--bg:#F2E5FB">
-          <span class="tile-emoji">🎭</span><span class="tile-label">Ocio</span>
-        </button>
-        <button class="tile" data-section="otros" style="--c:#1558A8;--bg:#E3EDFC">
-          <span class="tile-emoji">⭐</span><span class="tile-label">Otros</span>
-        </button>
+<!-- =====================================================
+     INICIO — "Tu día": el cielo de ahora mismo y lo que toca
+     ===================================================== -->
+<section class="screen" id="home" data-screen="home">
+  <div class="scroll" id="homeScroll">
+    <header class="sky" id="sky" data-phase="dia">
+      <div class="sky-art" aria-hidden="true">
+        <div class="stars"></div>
+        <img class="cloud cloud-a" src="./img/p/cloud.svg" alt="" />
+        <img class="cloud cloud-b" src="./img/p/cloud.svg" alt="" />
+        <svg class="sky-path" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M3 34 Q50 -24 97 34" /></svg>
+        <div class="sky-marks" id="skyMarks"></div>
+        <img class="sky-body" id="skyBody" src="./img/p/sun.svg" alt="" />
       </div>
-
-      <!-- Modo súper simple: un único botón enorme para grabar -->
-      <div class="home-simple" id="homeSimple" hidden>
-        <button class="simple-record" id="simpleRecord" style="--c:#C41A1A;--bg:#FDEAEA">
-          <span class="simple-emoji">🎙️</span>
-          <span class="simple-text">Grabar un recordatorio</span>
-        </button>
+      <div class="sky-text">
+        <p class="greet" id="greet">Buenos días</p>
+        <h1 class="wd" id="weekday" data-focus>Hoy</h1>
+        <p class="date" id="dateLine"></p>
+        <p class="clock"><span class="clock-hm" id="clockHM"></span> <span class="clock-part" id="clockPart"></span></p>
       </div>
-
-      <div class="care-banner" id="careBanner" hidden></div>
-
-      <div class="home-actions">
-        <button class="wide-btn" id="remindersBtn" style="--c:#1558A8;--bg:#E3EDFC">
-          <span class="wide-emoji">🔔</span>
-          <span class="wide-text">Mis recordatorios</span>
-          <span class="badge" id="remindersBadge" hidden>0</span>
-        </button>
-        <button class="wide-btn" id="emergencyBtn" style="--c:#C41A1A;--bg:#FDEAEA" hidden>
-          <span class="wide-emoji">📞</span>
-          <span class="wide-text">Llamar a mi familia</span>
-        </button>
-        <button class="wide-btn" id="installBtn" style="--c:#1E7A3C;--bg:#E4F4EB" hidden>
-          <span class="wide-emoji">⬇️</span>
-          <span class="wide-text">Instalar en mi móvil</span>
-        </button>
-      </div>
-    </section>
-
-    <!-- ============ SUBCATEGORÍAS DE "OTROS" ============ -->
-    <section class="screen" id="screen-subs" data-screen="subs" hidden>
-      <h1 class="screen-title" id="subsTitle">Otros</h1>
-      <div class="home-grid" id="subsGrid"></div>
-      <button class="wide-btn add-sub" id="addSubBtn" style="--c:#1558A8;--bg:#E3EDFC">
-        <span class="wide-emoji">➕</span><span class="wide-text">Añadir apartado</span>
+      <button class="gear" id="gearBtn" type="button" aria-label="Ajustes (mantén pulsado para abrir)">
+        <svg class="gear-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" /></svg>
+        <img src="./img/p/gear.svg" alt="" />
       </button>
-    </section>
+    </header>
 
-    <!-- ============ SECCIÓN (grabar + notas) ============ -->
-    <section class="screen" id="screen-section" data-screen="section" hidden>
-      <h1 class="screen-title" id="sectionTitle">Sección</h1>
+    <div class="home-body">
+      <div class="care-banner" id="careBanner" hidden></div>
+      <button type="button" class="warn-card" id="warnCard" hidden>
+        <img src="./img/p/warning.svg" alt="" />
+        <span><b id="warnTitle"></b><span id="warnText"></span> <span class="go">Arreglarlo</span></span>
+      </button>
 
-      <!-- Botón grabar grande -->
-      <div class="record-area">
-        <button class="record-btn" id="recordBtn" aria-label="Grabar un recordatorio con tu voz">
-          <span class="record-ring"></span>
-          <span class="record-emoji" id="recordEmoji">🎙️</span>
-          <span class="record-label" id="recordLabel">Pulsa para grabar</span>
-          <span class="record-time" id="recordTime" hidden>0:00</span>
-        </button>
+      <h2 class="h-sec"><img src="./img/p/sun.svg" alt="" />Tu día de hoy</h2>
+      <ol class="timeline" id="timeline" aria-label="Avisos de hoy"></ol>
+
+      <div id="soonWrap" hidden>
+        <h2 class="h-sec"><img src="./img/p/spiral-calendar.svg" alt="" />Próximos días</h2>
+        <div class="soon" id="soon"></div>
       </div>
 
-      <!-- Formulario de guardado (oculto hasta grabar) -->
-      <div class="save-form" id="saveForm" hidden>
-        <div class="audio-preview">
-          <button class="play-btn big" id="previewPlay" aria-label="Escuchar lo grabado">▶️ Escuchar</button>
-          <button class="redo-btn" id="redoBtn" aria-label="Grabar otra vez">🔄 Repetir</button>
-        </div>
-
-        <label class="field-label" for="noteTitle">¿Cómo se llama este recordatorio?</label>
-        <div class="title-row">
-          <input class="title-input" id="noteTitle" type="text" placeholder="Por ejemplo: Tomar la pastilla" autocomplete="off" />
-          <button class="mic-btn" id="dictateBtn" aria-label="Decir el título por voz">🎤</button>
-        </div>
-
-        <fieldset class="when-box">
-          <legend>¿Cuándo te aviso?</legend>
-          <div class="when-quick" id="whenQuick">
-            <button class="chip" data-when="none">Sin aviso</button>
-            <button class="chip" data-when="1h">En 1 hora</button>
-            <button class="chip" data-when="3h">En 3 horas</button>
-            <button class="chip" data-when="tomorrow9">Mañana 9:00</button>
-            <button class="chip" data-when="custom">Otra fecha…</button>
-          </div>
-          <div class="when-custom" id="whenCustom" hidden>
-            <label class="field-label" for="whenDate">Día</label>
-            <input class="when-input" id="whenDate" type="date" />
-            <label class="field-label" for="whenTime">Hora</label>
-            <input class="when-input" id="whenTime" type="time" />
-          </div>
-          <div class="repeat-box" id="repeatBox" hidden>
-            <span class="field-label">¿Se repite?</span>
-            <div class="when-quick">
-              <button class="chip" data-repeat="none">Una vez</button>
-              <button class="chip" data-repeat="daily">Cada día</button>
-              <button class="chip" data-repeat="weekly">Cada semana</button>
-              <button class="chip" data-repeat="monthly">Cada mes</button>
-            </div>
-            <label class="pre-alert">
-              <input type="checkbox" id="preAlert" />
-              <span>Avisarme también 30 minutos antes</span>
-            </label>
-            <label class="pre-alert" id="impAlertRow">
-              <input type="checkbox" id="impAlert" />
-              <span>⚠️ Importante: avisar a mi familia si no lo confirmo</span>
-            </label>
-          </div>
-        </fieldset>
-
-        <div class="save-actions">
-          <button class="save-btn" id="saveBtn">✅ Guardar</button>
-          <button class="cancel-btn" id="cancelSaveBtn">Cancelar</button>
-        </div>
-      </div>
-
-      <!-- Notas guardadas -->
-      <h2 class="notes-heading" id="notesHeading" hidden>Guardados</h2>
-      <div class="notes-grid" id="notesGrid"></div>
-      <p class="empty-hint" id="emptyHint">Aún no hay nada aquí.<br/>Pulsa el botón rojo para grabar tu primer recordatorio.</p>
-    </section>
-
-    <!-- ============ RECORDATORIOS ============ -->
-    <section class="screen" id="screen-reminders" data-screen="reminders" hidden>
-      <h1 class="screen-title">Mis recordatorios</h1>
-      <div class="seg" id="remindersSeg">
-        <button class="seg-btn active" data-tab="upcoming">Próximos</button>
-        <button class="seg-btn" data-tab="history">Hechos</button>
-      </div>
-      <div class="reminders-list" id="remindersList"></div>
-      <p class="empty-hint" id="remindersEmpty">No tienes recordatorios próximos.</p>
-    </section>
-
-    <!-- ============ AJUSTES ============ -->
-    <section class="screen" id="screen-settings" data-screen="settings" hidden>
-      <h1 class="screen-title">Ajustes</h1>
-
-      <div class="setting-block">
-        <span class="setting-title">😊 Modo súper simple</span>
-        <p class="setting-hint">La pantalla de inicio muestra un solo botón grande para grabar. Más fácil, sin apartados que elegir.</p>
-        <label class="setting-row" style="padding-left:0;padding-right:0">
-          <span class="setting-title" style="font-size:1rem">Activar modo súper simple</span>
-          <span class="switch"><input type="checkbox" id="setSimple" /><span class="slider"></span></span>
-        </label>
-      </div>
-
-      <div class="setting-block">
-        <span class="setting-title">🔆 Letra grande</span>
-        <div class="seg">
-          <button class="seg-btn" data-font="1">Normal</button>
-          <button class="seg-btn" data-font="1.25">Grande</button>
-          <button class="seg-btn" data-font="1.5">Enorme</button>
-        </div>
-      </div>
-
-      <label class="setting-row">
-        <span class="setting-title">🌓 Alto contraste</span>
-        <span class="switch"><input type="checkbox" id="setContrast" /><span class="slider"></span></span>
-      </label>
-
-      <label class="setting-row">
-        <span class="setting-title">📳 Vibración al pulsar</span>
-        <span class="switch"><input type="checkbox" id="setHaptics" /><span class="slider"></span></span>
-      </label>
-
-      <label class="setting-row">
-        <span class="setting-title">🔊 Confirmar en voz alta</span>
-        <span class="switch"><input type="checkbox" id="setVoice" /><span class="slider"></span></span>
-      </label>
-
-      <label class="setting-row">
-        <span class="setting-title">▶️ Reproducir aviso al abrir</span>
-        <span class="switch"><input type="checkbox" id="setAutoplay" /><span class="slider"></span></span>
-      </label>
-
-      <div class="setting-block">
-        <span class="setting-title">🔔 Avisarme aunque la app esté cerrada</span>
-        <p class="setting-hint" id="pushHint">Recibe el aviso a su hora aunque no tengas la app abierta. Recomendado tras instalarla en el móvil.</p>
-        <label class="setting-row" style="padding-left:0;padding-right:0">
-          <span class="setting-title" style="font-size:1rem">Activar avisos en segundo plano</span>
-          <span class="switch"><input type="checkbox" id="setPush" /><span class="slider"></span></span>
-        </label>
-        <button class="chip" id="pushTest" hidden style="margin-top:.5rem">🔔 Probar un aviso ahora</button>
-      </div>
-
-      <div class="setting-block" id="familyBlock">
-        <span class="setting-title">👨‍👩‍👧 Familia</span>
-        <p class="setting-hint">¿De quién es este móvil?</p>
-        <div class="seg" id="roleSeg">
-          <button class="seg-btn" data-role="owner">Es el mío</button>
-          <button class="seg-btn" data-role="caregiver">Cuido a alguien</button>
-        </div>
-        <p class="setting-hint" id="roleHint"></p>
-      </div>
-
-      <div class="setting-block">
-        <span class="setting-title">📞 Teléfono de mi familia</span>
-        <p class="setting-hint">Para el botón de llamada rápida en la pantalla de inicio.</p>
-        <input class="title-input" id="setEmName" type="text" placeholder="Nombre (ej: Mi hija María)" autocomplete="off" />
-        <input class="title-input" id="setEmPhone" type="tel" placeholder="Teléfono" autocomplete="off" />
-      </div>
-
-      <div class="setting-block">
-        <span class="setting-title">☁️ Copia en la nube</span>
-        <p class="setting-hint" id="syncHint">Guarda tus recordatorios en la nube para verlos en otro móvil o no perderlos.</p>
-        <div class="sync-box" id="syncBox"></div>
-      </div>
-
-      <div class="setting-block">
-        <span class="setting-title">💾 Mis datos</span>
-        <div class="when-quick">
-          <button class="chip" id="exportBtn">💾 Guardar copia</button>
-          <button class="chip" id="importBtn">📂 Restaurar copia</button>
-          <button class="chip" id="tutorialAgainBtn">❓ Ver tutorial</button>
-        </div>
-        <input type="file" id="importFile" accept="application/json,.json" hidden />
-      </div>
-
-      <p class="version-line" id="versionLine">RecuérdaME · versión web</p>
-    </section>
-
-  </main>
-
-  <!-- ============ AVISO DE RECORDATORIO (overlay) ============ -->
-  <div class="overlay reminder-alert" id="reminderAlert" hidden>
-    <div class="alert-card">
-      <span class="alert-emoji" id="alertEmoji">🔔</span>
-      <p class="alert-kicker">Recordatorio</p>
-      <h2 class="alert-title" id="alertTitle"></h2>
-      <button class="play-btn huge" id="alertPlay">▶️ Escuchar</button>
-      <div class="alert-actions">
-        <button class="save-btn" id="alertDone">✅ Hecho</button>
-        <button class="cancel-btn" id="alertSnooze">⏰ En 10 min</button>
-      </div>
+      <button class="btn btn-soft btn-wide all-btn" id="allBtn" type="button">
+        <img class="btn-picto" src="./img/p/memo.svg" alt="" /><span>Ver todos mis avisos</span>
+      </button>
     </div>
   </div>
 
-  <!-- ============ TUTORIAL / BIENVENIDA ============ -->
-  <div class="overlay tutorial" id="tutorial" hidden>
-    <div class="tuto-card">
-      <span class="tuto-emoji" id="tutoEmoji">👋</span>
-      <h2 class="tuto-title" id="tutoTitle">¡Hola!</h2>
-      <p class="tuto-text" id="tutoText">Bienvenido a RecuérdaME.</p>
-      <div class="tuto-dots" id="tutoDots"></div>
-      <div class="tuto-actions">
-        <button class="cancel-btn" id="tutoSkip">Saltar</button>
-        <button class="save-btn" id="tutoNext">Siguiente ▶️</button>
+  <footer class="dock">
+    <button class="call-btn" id="callBtn" type="button" hidden>
+      <img src="./img/p/telephone-receiver.svg" alt="" /><span id="callLabel">Llamar</span>
+    </button>
+    <button class="add-btn" id="addBtn" type="button">
+      <span class="add-plus" aria-hidden="true">+</span><span>Añadir un aviso</span>
+    </button>
+  </footer>
+</section>
+
+<!-- =====================================================
+     CREAR / CAMBIAR UN AVISO — preguntas de una en una
+     ===================================================== -->
+<section class="screen" id="wizard" data-screen="wizard" hidden>
+  <header class="bar">
+    <button class="bar-btn" id="wzBack" type="button"><span aria-hidden="true">←</span> Atrás</button>
+    <div class="progress" id="wzProgress" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <button class="bar-btn bar-x" id="wzClose" type="button" aria-label="Salir sin guardar"><span aria-hidden="true">✕</span></button>
+  </header>
+  <div class="scroll" id="wzBody"></div>
+  <footer class="dock" id="wzDock" hidden></footer>
+</section>
+
+<!-- =====================================================
+     DETALLE DE UN AVISO
+     ===================================================== -->
+<section class="screen" id="detail" data-screen="detail" hidden>
+  <header class="bar">
+    <button class="bar-btn" data-back type="button"><span aria-hidden="true">←</span> Volver</button>
+  </header>
+  <div class="scroll" id="detailBody"></div>
+</section>
+
+<!-- =====================================================
+     TODOS MIS AVISOS
+     ===================================================== -->
+<section class="screen" id="all" data-screen="all" hidden>
+  <header class="bar">
+    <button class="bar-btn" data-back type="button"><span aria-hidden="true">←</span> Volver</button>
+  </header>
+  <div class="scroll">
+    <h1 class="page-title" data-focus>Todos mis avisos</h1>
+    <div id="allBody"></div>
+  </div>
+  <footer class="dock">
+    <button class="add-btn" id="addBtn2" type="button"><span class="add-plus" aria-hidden="true">+</span><span>Añadir un aviso</span></button>
+  </footer>
+</section>
+
+<!-- =====================================================
+     AJUSTES (protegidos con pulsación larga)
+     ===================================================== -->
+<section class="screen" id="settings" data-screen="settings" hidden>
+  <header class="bar">
+    <button class="bar-btn" data-back type="button"><span aria-hidden="true">←</span> Volver</button>
+  </header>
+  <div class="scroll">
+    <h1 class="page-title" data-focus>Ajustes</h1>
+    <p class="page-hint"><img src="./img/p/people-hugging.svg" alt="" />Estos ajustes suelen hacerlos un familiar o quien te ayude.</p>
+
+    <div class="group">
+      <h2 class="group-title"><img src="./img/p/glasses.svg" alt="" />Para leer mejor</h2>
+      <p class="field-label">Tamaño de la letra</p>
+      <div class="choice3" id="fontChoice" role="radiogroup" aria-label="Tamaño de la letra">
+        <button type="button" role="radio" data-font="1"><span class="aa" style="font-size:22px">Aa</span>Normal</button>
+        <button type="button" role="radio" data-font="1.25"><span class="aa" style="font-size:30px">Aa</span>Grande</button>
+        <button type="button" role="radio" data-font="1.5"><span class="aa" style="font-size:38px">Aa</span>Enorme</button>
+      </div>
+      <p class="field-label">Colores</p>
+      <div class="choice2" id="contrastChoice" role="radiogroup" aria-label="Colores">
+        <button type="button" role="radio" data-contrast="normal">Normales</button>
+        <button type="button" role="radio" data-contrast="high" class="hc-sample">Alto contraste</button>
       </div>
     </div>
-  </div>
 
-  <!-- ============ DIÁLOGO GENÉRICO (confirmar / pedir texto) ============ -->
-  <div class="overlay dialog" id="dialog" hidden>
-    <div class="dialog-card">
-      <span class="dialog-emoji" id="dialogEmoji">❓</span>
-      <h2 class="dialog-title" id="dialogTitle"></h2>
-      <input class="title-input" id="dialogInput" type="text" hidden autocomplete="off" />
-      <div class="dialog-emojis" id="dialogEmojis" hidden></div>
-      <div class="dialog-actions">
-        <button class="cancel-btn" id="dialogCancel">No</button>
-        <button class="save-btn" id="dialogOk">Sí</button>
+    <div class="group">
+      <h2 class="group-title"><img src="./img/p/bell.svg" alt="" />Cómo te aviso</h2>
+      <button type="button" class="switch-row" role="switch" data-set="sound"><img src="./img/p/speaker-high-volume.svg" alt="" /><span>Sonido grave del aviso</span><b class="yn"></b></button>
+      <button type="button" class="switch-row" role="switch" data-set="loud"><img src="./img/p/ear-with-hearing-aid.svg" alt="" /><span>Más fuerte (si oyes poco)</span><b class="yn"></b></button>
+      <button type="button" class="switch-row" role="switch" data-set="haptics"><img src="./img/p/vibration-mode.svg" alt="" /><span>Vibración</span><b class="yn"></b></button>
+      <button type="button" class="switch-row" role="switch" data-set="flash"><img src="./img/p/light-bulb.svg" alt="" /><span>La pantalla parpadea</span><b class="yn"></b></button>
+      <button type="button" class="switch-row" role="switch" data-set="insist"><img src="./img/p/repeat-button.svg" alt="" /><span>Repetir el aviso si no contesto</span><b class="yn"></b></button>
+      <button type="button" class="switch-row" role="switch" data-set="voiceConfirm"><img src="./img/p/speaking-head.svg" alt="" /><span>Leer los avisos en voz alta</span><b class="yn"></b></button>
+      <button type="button" class="switch-row" role="switch" data-set="autoPlay"><img src="./img/p/studio-microphone.svg" alt="" /><span>Poner mi mensaje de voz al avisar</span><b class="yn"></b></button>
+      <button type="button" class="btn btn-primary btn-wide" id="testAlertBtn"><img class="btn-picto" src="./img/p/bell.svg" alt="" /><span>Probar cómo avisa</span></button>
+    </div>
+
+    <div class="group">
+      <h2 class="group-title"><img src="./img/p/waving-hand.svg" alt="" />Tu nombre</h2>
+      <p class="field-hint">Para saludarte: «Buenos días, Carmen».</p>
+      <input class="input" id="setName" type="text" autocomplete="given-name" placeholder="Tu nombre" />
+    </div>
+
+    <div class="group">
+      <h2 class="group-title"><img src="./img/p/telephone-receiver.svg" alt="" />Llamar a la familia</h2>
+      <p class="field-hint">Aparece un botón en la pantalla de inicio para llamar con un toque.</p>
+      <input class="input" id="setEmName" type="text" autocomplete="off" placeholder="Nombre (ej.: María)" />
+      <input class="input" id="setEmPhone" type="tel" autocomplete="off" placeholder="Teléfono" />
+    </div>
+
+    <div class="group">
+      <h2 class="group-title"><img src="./img/p/people-hugging.svg" alt="" />Familia y copia en la nube</h2>
+      <p class="field-label">Este móvil es de…</p>
+      <div class="choice2" id="roleChoice" role="radiogroup" aria-label="De quién es este móvil">
+        <button type="button" role="radio" data-role="owner">La persona que recibe los avisos</button>
+        <button type="button" role="radio" data-role="caregiver">Un familiar que ayuda</button>
+      </div>
+      <p class="field-hint" id="roleHint"></p>
+      <div class="sync-box" id="syncBox"></div>
+      <div id="pushBox">
+        <button type="button" class="switch-row" role="switch" id="pushSwitch"><img src="./img/p/bell.svg" alt="" /><span>Avisar aunque la app esté cerrada</span><b class="yn"></b></button>
+        <p class="field-hint" id="pushHint"></p>
+        <button type="button" class="btn btn-soft btn-wide" id="pushTest" hidden><span>Mandar un aviso de prueba</span></button>
+        <button type="button" class="btn btn-primary btn-wide" id="permFix" hidden><img class="btn-picto" src="./img/p/bell.svg" alt="" /><span>Dar permiso para avisar</span></button>
       </div>
     </div>
-  </div>
 
-  <!-- ============ AVISO EMERGENTE (toast con deshacer) ============ -->
-  <div class="toast" id="toast" hidden>
-    <span class="toast-text" id="toastText"></span>
-    <button class="toast-action" id="toastAction" hidden>Deshacer</button>
-  </div>
+    <div class="group">
+      <h2 class="group-title"><img src="./img/p/floppy-disk.svg" alt="" />Mis datos</h2>
+      <button type="button" class="btn btn-soft btn-wide" id="exportBtn"><span>Guardar una copia en este móvil</span></button>
+      <button type="button" class="btn btn-soft btn-wide" id="importBtn"><span>Recuperar una copia</span></button>
+      <button type="button" class="btn btn-soft btn-wide" id="welcomeAgainBtn"><span>Ver la bienvenida otra vez</span></button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden />
+    </div>
 
-  <!-- Runtime de Capacitor: define window.Capacitor dentro del APK nativo.
-       En un navegador normal queda inerte (isNativePlatform() = false). -->
-  <script src="./js/capacitor.js"></script>
-  <script type="module" src="./js/app.js"></script>
+    <p class="version" id="versionLine">RecuérdaME 2.0</p>
+  </div>
+</section>
+
+<!-- =====================================================
+     BIENVENIDA (la primera vez)
+     ===================================================== -->
+<section class="screen" id="welcome" data-screen="welcome" hidden>
+  <div class="scroll" id="welcomeBody"></div>
+</section>
+
+<!-- =====================================================
+     EL AVISO: a pantalla completa, se ve aunque no se oiga
+     ===================================================== -->
+<div class="alert" id="alert" role="alertdialog" aria-modal="true" aria-labelledby="alTitle" aria-describedby="alSub" hidden>
+  <div class="al-top">
+    <img class="al-bell" src="./img/p/bell.svg" alt="" />
+    <p class="al-kicker" id="alKicker">¡Es la hora!</p>
+    <p class="al-clock" id="alClock"></p>
+  </div>
+  <div class="al-hero" id="alHero"></div>
+  <h1 class="al-title" id="alTitle"></h1>
+  <p class="al-sub" id="alSub"></p>
+  <button type="button" class="al-listen" id="alListen" hidden><img src="./img/p/speaker-high-volume.svg" alt="" /><span>Escuchar el mensaje</span></button>
+  <div class="al-actions">
+    <button type="button" class="al-done" id="alDone"><img src="./img/p/check-mark-button.svg" alt="" /><span id="alDoneText">Ya está hecho</span></button>
+    <button type="button" class="al-later" id="alLater"><img src="./img/p/alarm-clock.svg" alt="" /><span>Recuérdamelo en 10 minutos</span></button>
+  </div>
+</div>
+
+<!-- ¡Muy bien! (al marcar algo como hecho) -->
+<div class="bravo" id="bravo" hidden>
+  <div class="bravo-check" aria-hidden="true">
+    <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" /><path d="M34 62 L53 80 L88 42" /></svg>
+  </div>
+  <p class="bravo-title" id="bravoTitle">¡Muy bien!</p>
+  <p class="bravo-text" id="bravoText"></p>
+</div>
+
+<!-- Diálogo grande -->
+<div class="dialog" id="dialog" hidden>
+  <div class="dialog-card" id="dialogCard" role="dialog" aria-modal="true" aria-labelledby="dlgTitle"></div>
+</div>
+
+<!-- Mensaje corto -->
+<div class="toast" id="toast" role="status" aria-live="polite" hidden>
+  <span class="toast-text" id="toastText"></span>
+  <button type="button" class="toast-action" id="toastAction" hidden>Deshacer</button>
+</div>
+
+<!-- Para hacer fotos -->
+<input type="file" id="photoInput" accept="image/*" capture="environment" hidden />
+
+<!-- Runtime de Capacitor: define window.Capacitor dentro del APK nativo.
+     En un navegador normal queda inerte (isNativePlatform() = false). -->
+<!-- Si el navegador es demasiado antiguo para la app, o no llega a cargar,
+     decirlo claro en vez de dejar la pantalla en blanco. (Código antiguo a
+     propósito: tiene que funcionar justo donde lo moderno no funciona.) -->
+<script>
+(function () {
+  var shown = false;
+  function fail() {
+    if (window.__rmReady || shown) return;
+    shown = true;
+    var d = document.createElement("div");
+    d.setAttribute("role", "alert");
+    d.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;overflow:auto;background:#F7F2EA;color:#1C1A2E;" +
+      "padding:48px 24px;text-align:center;font:700 22px/1.4 system-ui,-apple-system,Roboto,sans-serif";
+    d.innerHTML = '<div style="font-size:64px;margin-bottom:12px">&#9888;&#65039;</div>' +
+      '<div style="font-size:30px;font-weight:800;margin-bottom:14px">No he podido arrancar</div>' +
+      '<p style="margin:0 0 14px">Comprueba que hay internet y vuelve a intentarlo.</p>' +
+      '<p style="margin:0 0 26px;font-size:19px;color:#4A4760">Si sigue igual, puede que el navegador de este m&oacute;vil sea demasiado antiguo. ' +
+      'Actual&iacute;zalo (Chrome, o el iPhone) y vuelve a abrirme.</p>' +
+      '<button type="button" style="font:800 22px system-ui,-apple-system,Roboto,sans-serif;padding:18px 30px;border-radius:999px;border:0;background:#2F45D8;color:#fff">Volver a intentarlo</button>';
+    d.getElementsByTagName("button")[0].onclick = function () { location.reload(); };
+    document.body.appendChild(d);
+  }
+  window.__rmFail = fail;
+  window.addEventListener("error", function (e) {
+    var m = String((e && e.message) || "");
+    if (/SyntaxError/.test(m) || (e && e.error && e.error.name === "SyntaxError")) setTimeout(fail, 300);
+  }, true);
+  setTimeout(fail, 25000);
+})();
+</script>
+<script nomodule>window.__rmFail && window.__rmFail();</script>
+<script src="./js/capacitor.js"></script>
+<script type="module" src="./js/app.js"></script>
 </body>
 </html>
